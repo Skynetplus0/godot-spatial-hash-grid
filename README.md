@@ -1,56 +1,153 @@
-# godot-cpp template
-This repository serves as a quickstart template for GDExtension development with Godot 4.0+.
+# Godot Spatial Hash Grid
 
-## Contents
-* Preconfigured source files for C++ development of the GDExtension ([src/](./src/))
-* An empty Godot project in [project/](./project), to test the GDExtension
-* godot-cpp as a submodule (`godot-cpp/`)
-* GitHub Issues template ([.github/ISSUE_TEMPLATE.yml](./.github/ISSUE_TEMPLATE.yml))
-* GitHub CI/CD workflows to publish your library packages when creating a release ([.github/workflows/builds.yml](./.github/workflows/builds.yml))
-* An SConstruct file with various functions, such as boilerplate for [Adding documentation](https://docs.godotengine.org/en/stable/tutorials/scripting/cpp/gdextension_docs_system.html)
+A native C++ GDExtension for Godot 4 providing efficient spatial hashing and neighborhood queries for dynamic 3D objects.
 
-## Usage - Template
+**Version: 0.1.0 (Alpha)**
 
-To use this template, log in to GitHub and click the green "Use this template" button at the top of the repository page. This will let you create a copy of this repository with a clean git history.
+## Overview
 
-To get started with your new GDExtension, do the following:
+Godot Spatial Hash Grid provides a physics-independent spatial indexing system designed for games and simulations involving large numbers of dynamic objects.
 
-* clone your repository to your local computer
-* initialize the godot-cpp git submodule via `git submodule update --init`
-* change the name of the compiled library file inside the [SConstruct](./SConstruct) file by modifying the `libname` string.
-  * change the paths of the to be loaded library name inside the [project/bin/example.gdextension](./project/bin/example.gdextension) file, by replacing `EXTENSION-NAME` with the name you chose for `libname`.
-* change the `entry_symbol` string inside [project/bin/example.gdextension](./project/bin/example.gdextension) file.
-  * rename the `example_library_init` function in [src/register_types.cpp](./src/register_types.cpp) to the same name you chose for `entry_symbol`.
-* change the name of the `project/bin/example.gdextension` file
+Potential applications include crowd simulation, enemy separation, boids, target selection, agent-based simulations, and proximity detection.
 
-Now, you can build the project with the following command:
+I implemented first in Gdscript easily but I want more performance so I try to implement in C++. Project Code tested with script in Godot 4.7 and passed tests in defined boundary but if you use in your project ,you must try it.
 
-```shell
-scons
+
+This is very initial version ,use it carefully!
+
+## Features
+
+- Native C++ implementation using GDExtension
+- Custom SpatialHashGrid3D node
+- Configurable cell size
+- Sparse spatial hash grid
+- Dual hash table architecture
+- Average constant-time object registration and removal
+- Swap-and-pop removal
+- Radius queries with optional result limits
+- K-nearest neighbor queries using a bounded max heap
+- Batch position updates
+- Invalid object cleanup
+- GDScript integration
+
+## Quick Start
+
+Add a `SpatialHashGrid3D` node to your scene and configure its cell size.
+
+```gdscript
+@onready var grid: SpatialHashGrid3D = $SpatialHashGrid3D
+
+func _ready():
+    grid.register_object($Enemy)
+
+func _physics_process(_delta):
+    grid.update_all()
 ```
 
-If the build command worked, you can test it with the [project](./project) project. Import it into Godot, open it, and launch the main scene. You should see it print the following line in the console:
+### Radius Query
 
-```
-Type: 24
-```
-
-### Configuring an IDE
-You can develop your own extension with any text editor and by invoking scons on the command line, but if you want to work with an IDE (Integrated Development Environment), you can use a compilation database file called `compile_commands.json`. Most IDEs should automatically identify this file, and self-configure appropriately.
-To generate the database file, you can run one of the following commands in the project root directory:
-```shell
-# Generate compile_commands.json while compiling
-scons compiledb=yes
-
-# Generate compile_commands.json without compiling
-scons compiledb=yes compile_commands.json
+```gdscript
+var neighbors = grid.query_radius(
+    global_position,
+    5.0,
+    10,
+    self
+)
 ```
 
-## Usage - Actions
+Returns up to 10 objects within the specified radius. The results are not sorted by distance. Set the maximum result count to zero to retrieve all matching objects.
 
-This repository comes with continuous integration (CI) through a GitHub action that tests building the GDExtension.
-It triggers automatically for each pushed change. You can find and edit it in [builds.yml](.github/workflows/ci.yml).
+### K-Nearest Query
 
-There is also a workflow ([make_build.yml](.github/workflows/make_build.yml)) that builds the GDExtension for all supported platforms that you can use to create releases.
-You can trigger this workflow manually from the `Actions` tab on GitHub.
-After it is complete, you can find the file `godot-cpp-template.zip` in the `Artifacts` section of the workflow run.
+```gdscript
+var nearest = grid.query_k_nearest(
+    global_position,
+    5.0,
+    3,
+    self
+)
+```
+
+Returns up to three nearest objects within the specified radius, sorted by ascending distance.
+
+## API
+
+| Method | Description |
+|---|---|
+| register_object(object) | Registers an object |
+| unregister_object(object) | Removes an object |
+| update_object(object) | Updates an object's cell |
+| update_all() | Updates all registered objects |
+| query_radius(position, radius, max_neighbors, exclude) | Performs a radius query |
+| query_k_nearest(position, radius, k, exclude) | Finds the K nearest objects within a radius |
+| cleanup_invalid_objects() | Removes invalid object registrations |
+| has_object(object) | Checks object registration |
+| get_object_count() | Returns the number of registered objects |
+| get_cell_count() | Returns the number of occupied cells |
+| get_cell_key(position) | Returns the cell coordinates |
+| clear_grid() | Clears the spatial index |
+
+## Building from Source
+
+Clone the repository with its submodules:
+
+```sh
+git clone --recursive https://github.com/Skynetplus0/godot-spatial-hash-grid.git
+```
+
+Build using SCons:
+
+```sh
+scons platform=windows target=template_debug arch=x86_64
+```
+
+
+## Installation
+
+### Precompiled Addon (Windows x86_64)
+
+1. Download the latest addon ZIP from the Releases page.
+2. Extract the ZIP into the root directory of your Godot project.
+3. Open or restart the Godot editor.
+4. Add a `SpatialHashGrid3D` node to your scene.
+5. Configure the cell size and start registering objects.
+
+No C++ compiler, Python, or SCons installation is required.
+
+### Platform Support
+
+| Platform | Status |
+|---|---|
+| Windows x86_64 (single precision) | Supported in v0.1.0 |
+| Linux | Planned |
+| macOS | Planned |
+| Android | Planned |
+| Web | Not currently supported |
+
+This is an early alpha release. Performance benchmarks and broader Godot version compatibility testing are planned.
+
+
+
+
+## Current Limitations
+
+- Early alpha release.
+- Single-threaded implementation.
+- Only 3D point-based spatial indexing is currently supported.
+- Object positions must be updated before queries.
+- Queries are based on node origins rather than collision geometry.
+- Performance benchmarks and additional platform validation are planned.
+
+## Roadmap
+
+- SpatialHashGrid2D
+- XZ planar spatial hashing
+- Performance benchmarks
+- Editor grid visualization
+- Query batching
+- Additional spatial query types
+- Cross-platform releases
+
+## License
+
+MIT License.
